@@ -1,0 +1,16 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/benchmark
+    username: benchmark
+    password: ${DB_PASSWORD:dev_password}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
