@@ -8,6 +8,15 @@ spring:
     virtual:
       enabled: true
 
+gateway:
+  max-concurrency: 4
+  fake-enabled: true
+  ollama:
+    base-url: http://localhost:11434
+    timeout: 120s
+    models:
+      - llama3.2:3b
+
 management:
   endpoints:
     web:
