@@ -2,7 +2,11 @@ package com.cauerast.api_service.controller;
 
 import com.cauerast.api_service.dto.BenchmarkRequest;
 import com.cauerast.api_service.dto.BenchmarkResponse;
+import com.cauerast.api_service.dto.ExecutionResponse;
+import com.cauerast.api_service.dto.ModelSummary;
+import com.cauerast.api_service.service.BenchmarkRunner;
 import com.cauerast.api_service.service.BenchmarkService;
+import com.cauerast.api_service.service.ExecutionQueryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,9 +26,14 @@ import java.util.UUID;
 public class BenchmarkController {
 
   private final BenchmarkService service;
+  private final BenchmarkRunner runner;
+  private final ExecutionQueryService queries;
 
-  public BenchmarkController(BenchmarkService service) {
+  public BenchmarkController(BenchmarkService service, BenchmarkRunner runner,
+                             ExecutionQueryService queries) {
     this.service = service;
+    this.runner = runner;
+    this.queries = queries;
   }
 
   @GetMapping
@@ -47,5 +56,21 @@ public class BenchmarkController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void delete(@PathVariable UUID id) {
     service.delete(id);
+  }
+
+  @PostMapping("/{id}/run")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  public BenchmarkResponse run(@PathVariable UUID id) {
+    return runner.start(id);
+  }
+
+  @GetMapping("/{id}/executions")
+  public List<ExecutionResponse> executions(@PathVariable UUID id) {
+    return queries.list(id);
+  }
+
+  @GetMapping("/{id}/summary")
+  public List<ModelSummary> summary(@PathVariable UUID id) {
+    return queries.summary(id);
   }
 }
