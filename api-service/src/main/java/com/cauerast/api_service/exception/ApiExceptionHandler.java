@@ -33,4 +33,9 @@ public class ApiExceptionHandler {
     return ProblemDetail.forStatusAndDetail(
             HttpStatus.CONFLICT, "The operation violates a constraint (the record may be in use)");
   }
+
+  @ExceptionHandler(ConflictException.class)
+  public ProblemDetail conflictState(ConflictException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+  }
 }

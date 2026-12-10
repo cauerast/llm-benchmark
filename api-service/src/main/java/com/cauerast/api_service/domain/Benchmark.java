@@ -59,6 +59,21 @@ public class Benchmark {
     this.models = models;
   }
 
+  public void markRunning() {
+    if (status != BenchmarkStatus.PENDING) {
+      throw new IllegalStateException("Benchmark is not PENDING: " + status);
+    }
+    this.status = BenchmarkStatus.RUNNING;
+  }
+
+  public void markCompleted() {
+    this.status = BenchmarkStatus.COMPLETED;
+  }
+
+  public void markFailed() {
+    this.status = BenchmarkStatus.FAILED;
+  }
+
   public UUID getId() { return id; }
   public String getName() { return name; }
   public BenchmarkStatus getStatus() { return status; }
