@@ -23,11 +23,17 @@ final class TestApi {
   }
 
   static Created createBenchmark(MockMvc mvc, String... models) throws Exception {
+    return createBenchmarkEva(mvc, "CONTAINS", "Paris", models);
+  }
+
+  static Created createBenchmarkEva(MockMvc mvc, String evaluationType, String criteria,
+                                 String... models) throws Exception {
+    String taskBody = """
+                {"category":"qa","prompt":"What is the capital of France?","criteria":"%s","evaluationType":"%s"}
+                """.formatted(criteria, evaluationType);
     String taskResponse = mvc.perform(post("/api/tasks")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                                {"category":"qa","prompt":"What is the capital of France?","criteria":"Paris"}
-                                """))
+                    .content(taskBody))
             .andExpect(status().isCreated())
             .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
     String taskId = JsonPath.read(taskResponse, "$.id");
