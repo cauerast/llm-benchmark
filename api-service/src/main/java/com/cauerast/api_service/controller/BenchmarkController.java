@@ -2,10 +2,12 @@ package com.cauerast.api_service.controller;
 
 import com.cauerast.api_service.dto.BenchmarkRequest;
 import com.cauerast.api_service.dto.BenchmarkResponse;
+import com.cauerast.api_service.dto.EvaluationStarted;
 import com.cauerast.api_service.dto.ExecutionResponse;
 import com.cauerast.api_service.dto.ModelSummary;
 import com.cauerast.api_service.service.BenchmarkRunner;
 import com.cauerast.api_service.service.BenchmarkService;
+import com.cauerast.api_service.service.EvaluationService;
 import com.cauerast.api_service.service.ExecutionQueryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -28,12 +30,14 @@ public class BenchmarkController {
   private final BenchmarkService service;
   private final BenchmarkRunner runner;
   private final ExecutionQueryService queries;
+  private final EvaluationService evaluation;
 
   public BenchmarkController(BenchmarkService service, BenchmarkRunner runner,
-                             ExecutionQueryService queries) {
+                             ExecutionQueryService queries, EvaluationService evaluation) {
     this.service = service;
     this.runner = runner;
     this.queries = queries;
+    this.evaluation = evaluation;
   }
 
   @GetMapping
@@ -62,6 +66,12 @@ public class BenchmarkController {
   @ResponseStatus(HttpStatus.ACCEPTED)
   public BenchmarkResponse run(@PathVariable UUID id) {
     return runner.start(id);
+  }
+
+  @PostMapping("/{id}/evaluate")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  public EvaluationStarted evaluate(@PathVariable UUID id) {
+    return evaluation.start(id);
   }
 
   @GetMapping("/{id}/executions")

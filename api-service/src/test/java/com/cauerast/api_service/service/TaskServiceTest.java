@@ -34,7 +34,7 @@ class TaskServiceTest {
     when(repo.save(any(Task.class))).thenAnswer(inv -> inv.getArgument(0));
 
     TaskResponse response =
-            service.create(new TaskRequest("summary", "Summarize the text", "two sentences"));
+            service.create(new TaskRequest("summary", "Summarize the text", "two sentences", null));
 
     assertThat(response.category()).isEqualTo("summary");
     assertThat(response.prompt()).isEqualTo("Summarize the text");

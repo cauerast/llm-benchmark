@@ -13,6 +13,8 @@ public interface ExecutionRepository extends JpaRepository<Execution, UUID> {
 
   List<Execution> findByBenchmarkIdOrderByCreatedAtAsc(UUID benchmarkId);
 
+  List<Execution> findByBenchmarkIdAndSuccessTrue(UUID benchmarkId);
+
   boolean existsByEventId(UUID eventId);
 
   long countByBenchmarkId(UUID benchmarkId);
@@ -25,8 +27,11 @@ public interface ExecutionRepository extends JpaRepository<Execution, UUID> {
                 avg(e.latencyMs),
                 sum(e.inputTokens),
                 sum(e.outputTokens),
-                sum(e.costUsd))
+                sum(e.costUsd),
+                count(ev),
+                avg(ev.score))
             from Execution e
+            left join Evaluation ev on ev.executionId = e.id
             where e.benchmarkId = :benchmarkId
             group by e.model
             order by e.model

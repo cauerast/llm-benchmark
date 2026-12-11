@@ -42,6 +42,9 @@ gateway:
   base-url: http://localhost:8081
   timeout: 5m
 
+evaluation:
+  judge-model: llama3.2:3b
+
 management:
   endpoints:
     web:

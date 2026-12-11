@@ -23,7 +23,7 @@ public class TaskService {
 
   @Transactional
   public TaskResponse create(TaskRequest req) {
-    Task task = repo.save(new Task(req.category(), req.prompt(), req.criteria()));
+    Task task = repo.save(new Task(req.category(), req.prompt(), req.criteria(), req.evaluationType()));
     return TaskResponse.from(task);
   }
 
@@ -43,7 +43,7 @@ public class TaskService {
   @Transactional
   public TaskResponse update(UUID id, TaskRequest req) {
     Task task = getOrThrow(id);
-    task.update(req.category(), req.prompt(), req.criteria());
+    task.update(req.category(), req.prompt(), req.criteria(), req.evaluationType());
     return TaskResponse.from(task);
   }
 
