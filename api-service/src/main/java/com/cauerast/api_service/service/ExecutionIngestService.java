@@ -8,6 +8,7 @@ import com.cauerast.api_service.messaging.ExecutionEvent;
 import com.cauerast.api_service.repository.BenchmarkRepository;
 import com.cauerast.api_service.repository.ExecutionRepository;
 import com.cauerast.api_service.repository.ModelPriceRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -24,19 +25,23 @@ public class ExecutionIngestService {
   private final ExecutionRepository executions;
   private final ModelPriceRepository prices;
   private final CostCalculator calculator;
+  private final MeterRegistry meters;
 
   public ExecutionIngestService(BenchmarkRepository benchmarks, ExecutionRepository executions,
-                                ModelPriceRepository prices, CostCalculator calculator) {
+                                ModelPriceRepository prices, CostCalculator calculator,
+                                MeterRegistry meters) {
     this.benchmarks = benchmarks;
     this.executions = executions;
     this.prices = prices;
     this.calculator = calculator;
+    this.meters = meters;
   }
 
   @Transactional
   public boolean ingest(ExecutionEvent event) {
     if (executions.existsByEventId(event.eventId())) {
       log.info("Duplicate event {} ignored", event.eventId());
+      meters.counter("executions.duplicates").increment();
       return false;
     }
 
@@ -44,6 +49,7 @@ public class ExecutionIngestService {
     if (benchmark == null) {
       log.warn("Event {} refers to unknown benchmark {}; ignored",
               event.eventId(), event.benchmarkId());
+      meters.counter("executions.orphans").increment();
       return false;
     }
 
@@ -57,6 +63,10 @@ public class ExecutionIngestService {
             event.eventId(), event.benchmarkId(), event.taskId(), event.model(),
             event.success(), event.text(), event.inputTokens(), event.outputTokens(),
             event.latencyMs(), event.error(), cost));
+
+    meters.counter("executions.ingested",
+            "model", event.model(), "success", String.valueOf(event.success())).increment();
+    meters.counter("llm.cost.usd", "model", event.model()).increment(cost.doubleValue());
 
     completeIfFinished(benchmark);
     return true;

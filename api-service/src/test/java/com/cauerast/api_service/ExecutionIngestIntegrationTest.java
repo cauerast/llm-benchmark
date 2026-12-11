@@ -4,6 +4,7 @@ import com.cauerast.api_service.TestApi.Created;
 import com.cauerast.api_service.messaging.ExecutionEvent;
 import com.cauerast.api_service.repository.ExecutionRepository;
 import com.cauerast.api_service.service.ExecutionIngestService;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,6 +27,9 @@ class ExecutionIngestIntegrationTest {
 
   @Autowired
   MockMvc mvc;
+
+  @Autowired
+  MeterRegistry meters;
 
   @Autowired
   ExecutionIngestService ingest;
@@ -79,5 +83,17 @@ class ExecutionIngestIntegrationTest {
     // the duplicates before it were already handled
     await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
             assertThat(executions.countByBenchmarkId(c.benchmarkId())).isEqualTo(2));
+  }
+
+  @Test
+  void shouldCountDuplicatesInMetrics() throws Exception {
+    Created c = TestApi.createBenchmark(mvc, "m1");
+    ExecutionEvent event = event(UUID.randomUUID(), c, "m1");
+    double before = meters.counter("executions.duplicates").count();
+
+    ingest.ingest(event);
+    ingest.ingest(event);
+
+    assertThat(meters.counter("executions.duplicates").count() - before).isEqualTo(1.0);
   }
 }
