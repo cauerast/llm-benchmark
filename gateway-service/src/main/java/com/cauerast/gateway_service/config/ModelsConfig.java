@@ -1,10 +1,12 @@
 package com.cauerast.gateway_service.config;
 
 import com.cauerast.gateway_service.adapter.FakeClient;
+import com.cauerast.gateway_service.adapter.MeteredModelClient;
 import com.cauerast.gateway_service.adapter.OllamaClient;
 import com.cauerast.gateway_service.port.ModelClient;
 import com.cauerast.gateway_service.service.ExecutionService;
 import com.cauerast.gateway_service.service.ModelRegistry;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,16 +39,17 @@ public class ModelsConfig {
   }
 
   @Bean
-  ModelRegistry modelRegistry(GatewayProperties props, RestClient ollamaRestClient) {
+  ModelRegistry modelRegistry(GatewayProperties props, RestClient ollamaRestClient,
+                              MeterRegistry meters) {
     List<ModelClient> clients = new ArrayList<>();
 
-    props.ollama().models().forEach(
-            name -> clients.add(new OllamaClient(ollamaRestClient, name)));
+    props.ollama().models().forEach(name ->
+            clients.add(new MeteredModelClient(new OllamaClient(ollamaRestClient, name), meters)));
 
     if (props.fakeEnabled()) {
-      clients.add(new FakeClient("fake-fast", 200, false));
-      clients.add(new FakeClient("fake-slow", 1500, false));
-      clients.add(new FakeClient("fake-unstable", 300, true));
+      clients.add(new MeteredModelClient(new FakeClient("fake-fast", 200, false), meters));
+      clients.add(new MeteredModelClient(new FakeClient("fake-slow", 1500, false), meters));
+      clients.add(new MeteredModelClient(new FakeClient("fake-unstable", 300, true), meters));
     }
     return new ModelRegistry(clients);
   }
