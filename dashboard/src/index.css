@@ -1,0 +1,191 @@
+:root {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #1f2430;
+  background: #f5f6fa;
+}
+
+body {
+  margin: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 0.75rem 2rem;
+  background: #1f2430;
+  color: #fff;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.topbar nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.topbar a {
+  color: #aab2c5;
+  text-decoration: none;
+}
+
+.topbar a.active {
+  color: #fff;
+  font-weight: 600;
+}
+
+main {
+  max-width: 1100px;
+  margin: 1.5rem auto;
+  padding: 0 1rem;
+}
+
+.card {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 560px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+  background: #fff;
+  border: 1px solid #dfe3ee;
+  border-radius: 8px;
+}
+
+.card h3 {
+  margin: 0;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+label.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+fieldset {
+  border: 1px solid #dfe3ee;
+  border-radius: 6px;
+}
+
+input,
+textarea,
+select {
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+  border: 1px solid #c5cbdb;
+  border-radius: 6px;
+}
+
+button {
+  padding: 0.45rem 0.9rem;
+  font: inherit;
+  color: #fff;
+  background: #4f6df5;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #aab2c5;
+  cursor: not-allowed;
+}
+
+button.link {
+  padding: 0;
+  color: #c0392b;
+  background: none;
+}
+
+table {
+  width: 100%;
+  margin-bottom: 1.5rem;
+  background: #fff;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid #e8ebf3;
+}
+
+th {
+  font-size: 0.8rem;
+  color: #5a6378;
+  text-transform: uppercase;
+}
+
+.muted {
+  color: #6b7488;
+}
+
+.error {
+  padding: 0.6rem 0.9rem;
+  color: #8a1c13;
+  background: #fdecea;
+  border-radius: 6px;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 1rem 0;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.badge-pending {
+  color: #4a5368;
+  background: #e8ebf3;
+}
+
+.badge-running {
+  color: #8a5a00;
+  background: #fff1cc;
+}
+
+.badge-completed {
+  color: #17632f;
+  background: #d9f5e3;
+}
+
+.badge-failed {
+  color: #8a1c13;
+  background: #fdecea;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.chart {
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #dfe3ee;
+  border-radius: 8px;
+}
+
+.chart h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
