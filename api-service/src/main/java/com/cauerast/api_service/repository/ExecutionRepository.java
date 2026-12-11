@@ -13,6 +13,10 @@ public interface ExecutionRepository extends JpaRepository<Execution, UUID> {
 
   List<Execution> findByBenchmarkIdOrderByCreatedAtAsc(UUID benchmarkId);
 
+  boolean existsByEventId(UUID eventId);
+
+  long countByBenchmarkId(UUID benchmarkId);
+
   @Query("""
             select new com.cauerast.api_service.dto.ModelSummary(
                 e.model,
@@ -20,7 +24,8 @@ public interface ExecutionRepository extends JpaRepository<Execution, UUID> {
                 sum(case when e.success = true then 1 else 0 end),
                 avg(e.latencyMs),
                 sum(e.inputTokens),
-                sum(e.outputTokens))
+                sum(e.outputTokens),
+                sum(e.costUsd))
             from Execution e
             where e.benchmarkId = :benchmarkId
             group by e.model

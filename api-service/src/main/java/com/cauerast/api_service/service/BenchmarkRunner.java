@@ -2,15 +2,13 @@ package com.cauerast.api_service.service;
 
 import com.cauerast.api_service.domain.Benchmark;
 import com.cauerast.api_service.domain.BenchmarkStatus;
-import com.cauerast.api_service.domain.Execution;
 import com.cauerast.api_service.dto.BenchmarkResponse;
 import com.cauerast.api_service.exception.ConflictException;
 import com.cauerast.api_service.exception.NotFoundException;
 import com.cauerast.api_service.gateway.GatewayClient;
 import com.cauerast.api_service.gateway.GatewayException;
-import com.cauerast.api_service.gateway.GatewayModelResult;
+import com.cauerast.api_service.messaging.ExecutionEvent;
 import com.cauerast.api_service.repository.BenchmarkRepository;
-import com.cauerast.api_service.repository.ExecutionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -28,16 +26,16 @@ public class BenchmarkRunner {
   private static final Logger log = LoggerFactory.getLogger(BenchmarkRunner.class);
 
   private final BenchmarkRepository benchmarks;
-  private final ExecutionRepository executions;
+  private final ExecutionIngestService ingest;
   private final GatewayClient gateway;
   private final ExecutorService executor;
   private final TransactionTemplate tx;
 
-  public BenchmarkRunner(BenchmarkRepository benchmarks, ExecutionRepository executions,
+  public BenchmarkRunner(BenchmarkRepository benchmarks, ExecutionIngestService ingest,
                          GatewayClient gateway, ExecutorService executor,
                          PlatformTransactionManager transactionManager) {
     this.benchmarks = benchmarks;
-    this.executions = executions;
+    this.ingest = ingest;
     this.gateway = gateway;
     this.executor = executor;
     this.tx = new TransactionTemplate(transactionManager);
@@ -56,57 +54,37 @@ public class BenchmarkRunner {
       List<TaskPrompt> tasks = benchmark.getTasks().stream()
               .map(t -> new TaskPrompt(t.getId(), t.getPrompt()))
               .toList();
-      return new Started(BenchmarkResponse.from(benchmark), new Plan(tasks, Set.copyOf(benchmark.getModels())));
+      return new Started(BenchmarkResponse.from(benchmark),
+              new Plan(tasks, Set.copyOf(benchmark.getModels())));
     });
 
-    // the transaction above is already committed here: status RUNNING is saved
     executor.submit(() -> process(benchmarkId, started.plan()));
     return started.response();
   }
 
   private void process(UUID benchmarkId, Plan plan) {
-    boolean failed = runTasks(benchmarkId, plan);
-    tx.executeWithoutResult(status -> benchmarks.findById(benchmarkId).ifPresent(b -> {
-      if (failed) {
-        b.markFailed();
-      } else {
-        b.markCompleted();
-      }
-    }));
-    log.info("Benchmark {} finished (failed={})", benchmarkId, failed);
-  }
-
-  private boolean runTasks(UUID benchmarkId, Plan plan) {
     boolean failed = false;
     try {
       for (TaskPrompt task : plan.tasks()) {
         try {
-          List<Execution> rows = gateway.execute(task.prompt(), plan.models()).stream()
-                  .map(r -> toExecution(benchmarkId, task.id(), r))
-                  .toList();
-          save(rows);
+          gateway.execute(benchmarkId, task.id(), task.prompt(), plan.models());
         } catch (GatewayException e) {
           log.error("Gateway failed for task {}: {}", task.id(), e.getMessage());
           failed = true;
-          save(plan.models().stream()
-                  .map(m -> Execution.failure(benchmarkId, task.id(), m, e.getMessage()))
-                  .toList());
+          plan.models().forEach(model -> ingest.ingest(
+                  ExecutionEvent.failure(benchmarkId, task.id(), model, e.getMessage())));
         }
       }
     } catch (RuntimeException e) {
       log.error("Unexpected error while running benchmark {}", benchmarkId, e);
       failed = true;
     }
-    return failed;
-  }
 
-  private void save(List<Execution> rows) {
-    tx.executeWithoutResult(status -> executions.saveAll(rows));
-  }
-
-  private static Execution toExecution(UUID benchmarkId, UUID taskId, GatewayModelResult r) {
-    return new Execution(benchmarkId, taskId, r.model(), r.success(), r.text(),
-            r.inputTokens(), r.outputTokens(), r.latencyMs(), r.error());
+    if (failed) {
+      tx.executeWithoutResult(status ->
+              benchmarks.findById(benchmarkId).ifPresent(Benchmark::markFailed));
+    }
+    log.info("Benchmark {} dispatched (failed={})", benchmarkId, failed);
   }
 
   private record TaskPrompt(UUID id, String prompt) {
