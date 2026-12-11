@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: llm-benchmark
+    folder: LLM Benchmark
+    type: file
+    disableDeletion: false
+    options:
+      path: /var/lib/grafana/dashboards
