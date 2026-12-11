@@ -3,7 +3,7 @@ package com.cauerast.gateway_service.controller;
 import com.cauerast.gateway_service.domain.ModelResponse;
 import com.cauerast.gateway_service.domain.ModelResult;
 import com.cauerast.gateway_service.exception.ModelNotFoundException;
-import com.cauerast.gateway_service.service.ExecutionService;
+import com.cauerast.gateway_service.service.ExecutionOrchestrator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -27,12 +27,12 @@ class ExecutionControllerTest {
   MockMvc mvc;
 
   @MockitoBean
-  ExecutionService service;
+  ExecutionOrchestrator orchestrator;
 
   @Test
   void shouldReturnResults() throws Exception {
     ModelResult ok = ModelResult.success("fake", new ModelResponse("hello", 5, 7, 120));
-    when(service.execute(anyString(), any())).thenReturn(List.of(ok));
+    when(orchestrator.execute(anyString(), any(), any(), any())).thenReturn(List.of(ok));
 
     mvc.perform(post("/api/execute")
                     .contentType(MediaType.APPLICATION_JSON)
@@ -58,7 +58,8 @@ class ExecutionControllerTest {
 
   @Test
   void shouldReturn404ForUnknownModel() throws Exception {
-    when(service.execute(anyString(), any())).thenThrow(new ModelNotFoundException("x"));
+    when(orchestrator.execute(anyString(), any(), any(), any()))
+            .thenThrow(new ModelNotFoundException("x"));
 
     mvc.perform(post("/api/execute")
                     .contentType(MediaType.APPLICATION_JSON)

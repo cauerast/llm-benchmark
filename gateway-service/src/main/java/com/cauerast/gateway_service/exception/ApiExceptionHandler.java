@@ -1,5 +1,6 @@
 package com.cauerast.gateway_service.exception;
 
+import com.cauerast.gateway_service.messaging.EventPublishException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -26,5 +27,10 @@ public class ApiExceptionHandler {
             f -> fields.putIfAbsent(f.getField(), String.valueOf(f.getDefaultMessage())));
     problem.setProperty("fields", fields);
     return problem;
+  }
+
+  @ExceptionHandler(EventPublishException.class)
+  public ProblemDetail publishFailed(EventPublishException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
   }
 }
