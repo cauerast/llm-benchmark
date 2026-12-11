@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -17,6 +18,9 @@ public class Execution {
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;
+
+  @Column(name = "event_id")
+  private UUID eventId;
 
   @Column(name = "benchmark_id", nullable = false)
   private UUID benchmarkId;
@@ -42,6 +46,9 @@ public class Execution {
   @Column(name = "latency_ms", nullable = false)
   private long latencyMs;
 
+  @Column(name = "cost_usd", nullable = false, precision = 14, scale = 8)
+  private BigDecimal costUsd = BigDecimal.ZERO;
+
   @Column(columnDefinition = "text")
   private String error;
 
@@ -52,9 +59,10 @@ public class Execution {
     // required by JPA
   }
 
-  public Execution(UUID benchmarkId, UUID taskId, String model, boolean success,
-                   String responseText, int inputTokens, int outputTokens,
-                   long latencyMs, String error) {
+  public Execution(UUID eventId, UUID benchmarkId, UUID taskId, String model, boolean success,
+                   String responseText, int inputTokens, int outputTokens, long latencyMs,
+                   String error, BigDecimal costUsd) {
+    this.eventId = eventId;
     this.benchmarkId = benchmarkId;
     this.taskId = taskId;
     this.model = model;
@@ -64,13 +72,11 @@ public class Execution {
     this.outputTokens = outputTokens;
     this.latencyMs = latencyMs;
     this.error = error;
-  }
-
-  public static Execution failure(UUID benchmarkId, UUID taskId, String model, String error) {
-    return new Execution(benchmarkId, taskId, model, false, null, 0, 0, 0, error);
+    this.costUsd = costUsd;
   }
 
   public UUID getId() { return id; }
+  public UUID getEventId() { return eventId; }
   public UUID getBenchmarkId() { return benchmarkId; }
   public UUID getTaskId() { return taskId; }
   public String getModel() { return model; }
@@ -79,6 +85,7 @@ public class Execution {
   public int getInputTokens() { return inputTokens; }
   public int getOutputTokens() { return outputTokens; }
   public long getLatencyMs() { return latencyMs; }
+  public BigDecimal getCostUsd() { return costUsd; }
   public String getError() { return error; }
   public Instant getCreatedAt() { return createdAt; }
 }

@@ -5,6 +5,7 @@ import org.springframework.web.client.RestClientException;
 
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 public class HttpGatewayClient implements GatewayClient {
 
@@ -16,11 +17,17 @@ public class HttpGatewayClient implements GatewayClient {
 
   @Override
   public List<GatewayModelResult> execute(String prompt, Set<String> models) {
+    return execute(null, null, prompt, models);
+  }
+
+  @Override
+  public List<GatewayModelResult> execute(UUID benchmarkId, UUID taskId, String prompt,
+                                          Set<String> models) {
     GatewayExecuteResponse response;
     try {
       response = http.post()
               .uri("/api/execute")
-              .body(new GatewayExecuteRequest(prompt, models))
+              .body(new GatewayExecuteRequest(benchmarkId, taskId, prompt, models))
               .retrieve()
               .body(GatewayExecuteResponse.class);
     } catch (RestClientException e) {

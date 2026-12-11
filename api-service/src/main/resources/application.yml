@@ -14,13 +14,36 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  kafka:
+    bootstrap-servers: localhost:9092
+    listener:
+      concurrency: 3
+    consumer:
+      group-id: api-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.value.default.type: com.cauerast.api_service.messaging.ExecutionEvent
+        spring.json.use.type.headers: false
+        spring.json.trusted.packages: com.cauerast.api_service.messaging
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+
+app:
+  kafka:
+    topic: executions
+
+gateway:
+  base-url: http://localhost:8081
+  timeout: 5m
 
 management:
   endpoints:
     web:
       exposure:
         include: health,prometheus
-
-gateway:
-  base-url: http://localhost:8081
-  timeout: 5m

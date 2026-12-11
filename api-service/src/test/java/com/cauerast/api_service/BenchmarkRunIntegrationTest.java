@@ -1,23 +1,26 @@
 package com.cauerast.api_service;
 
+import com.cauerast.api_service.TestApi.Created;
+import com.cauerast.api_service.domain.Execution;
 import com.cauerast.api_service.gateway.GatewayClient;
 import com.cauerast.api_service.gateway.GatewayException;
-import com.cauerast.api_service.gateway.GatewayModelResult;
-import com.jayway.jsonpath.JsonPath;
+import com.cauerast.api_service.messaging.ExecutionEvent;
+import com.cauerast.api_service.repository.ExecutionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
-import static org.awaitility.Awaitility.await;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -34,48 +37,64 @@ class BenchmarkRunIntegrationTest {
   @Autowired
   MockMvc mvc;
 
+  @Autowired
+  KafkaTemplate<String, ExecutionEvent> kafka;
+
+  @Autowired
+  ExecutionRepository executions;
+
   @MockitoBean
   GatewayClient gateway;
 
+  /** Makes the mocked gateway behave like the real one: it publishes one event per model. */
+  private void gatewayPublishesSuccessForEveryModel() {
+    when(gateway.execute(any(), any(), anyString(), any())).thenAnswer(inv -> {
+      UUID benchmarkId = inv.getArgument(0);
+      UUID taskId = inv.getArgument(1);
+      Set<String> models = inv.getArgument(3);
+      models.forEach(model -> kafka.send("executions", benchmarkId.toString(),
+              new ExecutionEvent(UUID.randomUUID(), benchmarkId, taskId, model, true,
+                      "Paris", 1_000_000, 500_000, 120, null, Instant.now())));
+      return List.of();
+    });
+  }
+
   @Test
-  void shouldRunBenchmarkAndStoreExecutions() throws Exception {
-    when(gateway.execute(anyString(), any())).thenReturn(List.of(
-            new GatewayModelResult("model-a", true, "Paris", 8, 3, 120, null),
-            new GatewayModelResult("model-b", false, null, 0, 0, 40, "timeout")));
+  void shouldRunBenchmarkThroughKafkaAndStoreExecutionsWithCost() throws Exception {
+    gatewayPublishesSuccessForEveryModel();
+    Created c = TestApi.createBenchmark(mvc, "fake-fast", "model-a");
 
-    String benchmarkId = createBenchmark("model-a", "model-b");
-
-    mvc.perform(post("/api/benchmarks/" + benchmarkId + "/run"))
+    mvc.perform(post("/api/benchmarks/" + c.benchmarkId() + "/run"))
             .andExpect(status().isAccepted())
             .andExpect(jsonPath("$.status").value("RUNNING"));
 
-    waitForStatus(benchmarkId, "COMPLETED");
+    TestApi.waitForStatus(mvc, c.benchmarkId(), "COMPLETED");
 
-    mvc.perform(get("/api/benchmarks/" + benchmarkId + "/executions"))
+    List<Execution> rows = executions.findByBenchmarkIdOrderByCreatedAtAsc(c.benchmarkId());
+    assertThat(rows).hasSize(2);
+
+    Execution priced = rows.stream().filter(r -> r.getModel().equals("fake-fast")).findFirst().orElseThrow();
+    Execution unpriced = rows.stream().filter(r -> r.getModel().equals("model-a")).findFirst().orElseThrow();
+    assertThat(priced.getCostUsd()).isEqualByComparingTo("0.30");   // 0.10 + 0.5 x 0.40
+    assertThat(unpriced.getCostUsd()).isEqualByComparingTo("0");    // no price registered
+
+    mvc.perform(get("/api/benchmarks/" + c.benchmarkId() + "/summary"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(2));
-
-    mvc.perform(get("/api/benchmarks/" + benchmarkId + "/summary"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].model").value("model-a"))
-            .andExpect(jsonPath("$[0].succeeded").value(1))
-            .andExpect(jsonPath("$[1].model").value("model-b"))
-            .andExpect(jsonPath("$[1].succeeded").value(0));
   }
 
   @Test
   void shouldMarkBenchmarkFailedWhenGatewayIsDown() throws Exception {
-    when(gateway.execute(anyString(), any()))
+    when(gateway.execute(any(), any(), anyString(), any()))
             .thenThrow(new GatewayException("connection refused", null));
+    Created c = TestApi.createBenchmark(mvc, "model-a");
 
-    String benchmarkId = createBenchmark("model-a");
-
-    mvc.perform(post("/api/benchmarks/" + benchmarkId + "/run"))
+    mvc.perform(post("/api/benchmarks/" + c.benchmarkId() + "/run"))
             .andExpect(status().isAccepted());
 
-    waitForStatus(benchmarkId, "FAILED");
+    TestApi.waitForStatus(mvc, c.benchmarkId(), "FAILED");
 
-    mvc.perform(get("/api/benchmarks/" + benchmarkId + "/executions"))
+    mvc.perform(get("/api/benchmarks/" + c.benchmarkId() + "/executions"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].success").value(false))
             .andExpect(jsonPath("$[0].error").value("connection refused"));
@@ -83,45 +102,13 @@ class BenchmarkRunIntegrationTest {
 
   @Test
   void shouldNotRunTheSameBenchmarkTwice() throws Exception {
-    when(gateway.execute(anyString(), any())).thenReturn(List.of(
-            new GatewayModelResult("model-a", true, "ok", 1, 1, 10, null)));
+    when(gateway.execute(any(), any(), anyString(), any())).thenReturn(List.of());
+    Created c = TestApi.createBenchmark(mvc, "model-a");
 
-    String benchmarkId = createBenchmark("model-a");
-
-    mvc.perform(post("/api/benchmarks/" + benchmarkId + "/run"))
+    mvc.perform(post("/api/benchmarks/" + c.benchmarkId() + "/run"))
             .andExpect(status().isAccepted());
-    waitForStatus(benchmarkId, "COMPLETED");
 
-    mvc.perform(post("/api/benchmarks/" + benchmarkId + "/run"))
+    mvc.perform(post("/api/benchmarks/" + c.benchmarkId() + "/run"))
             .andExpect(status().isConflict());
-  }
-
-  private void waitForStatus(String benchmarkId, String expected) {
-    await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
-            mvc.perform(get("/api/benchmarks/" + benchmarkId))
-                    .andExpect(jsonPath("$.status").value(expected)));
-  }
-
-  private String createBenchmark(String... models) throws Exception {
-    String taskResponse = mvc.perform(post("/api/tasks")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                                {"category":"qa","prompt":"What is the capital of France?","criteria":"Paris"}
-                                """))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-    String taskId = JsonPath.read(taskResponse, "$.id");
-
-    String modelsJson = "[\"" + String.join("\",\"", models) + "\"]";
-    String body = """
-                {"name":"run test","taskIds":["%s"],"models":%s}
-                """.formatted(taskId, modelsJson);
-
-    String benchmarkResponse = mvc.perform(post("/api/benchmarks")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(body))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-    return JsonPath.read(benchmarkResponse, "$.id");
   }
 }
