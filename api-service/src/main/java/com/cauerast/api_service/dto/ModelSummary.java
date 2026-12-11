@@ -9,5 +9,7 @@ public record ModelSummary(
         double avgLatencyMs,
         long inputTokens,
         long outputTokens,
-        BigDecimal costUsd) {
+        BigDecimal costUsd,
+        long evaluated,
+        Double avgScore) {
 }
