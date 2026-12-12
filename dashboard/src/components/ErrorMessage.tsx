@@ -1,4 +1,4 @@
-import { ApiError } from '../api';
+import { ApiError } from '../apiError';
 
 export default function ErrorMessage({ error }: { error: unknown }) {
   if (!error) {

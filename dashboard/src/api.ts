@@ -1,3 +1,5 @@
+import { ApiError } from './apiError';
+import { demoApi } from './demo/demoApi';
 import type {
   Benchmark,
   BenchmarkInput,
@@ -9,20 +11,18 @@ import type {
   TaskInput,
 } from './types';
 
-export class ApiError extends Error {
-  readonly status: number;
-  readonly fields?: Record<string, string>;
+export { ApiError };
 
-  constructor(status: number, message: string, fields?: Record<string, string>) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.fields = fields;
-  }
-}
+/** Where the api-service lives. Empty = same origin (Vite proxy locally, rewrites on Vercel). */
+const API_BASE = import.meta.env.VITE_API_URL ?? '';
+/** Where the gateway-service lives. Defaults to the /gateway proxy prefix. */
+const GATEWAY_BASE = import.meta.env.VITE_GATEWAY_URL ?? '/gateway';
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
+/** True when the dashboard runs on simulated data in the browser (static deploys). */
+export const DEMO_MODE = import.meta.env.VITE_DEMO === 'true';
+
+async function request<T>(url: string, init?: RequestInit, base = API_BASE): Promise<T> {
+  const response = await fetch(`${base}${url}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   });
@@ -46,7 +46,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export const api = {
+const httpApi = {
   listTasks: () => request<Page<Task>>('/api/tasks?size=100'),
   createTask: (input: TaskInput) =>
     request<Task>('/api/tasks', { method: 'POST', body: JSON.stringify(input) }),
@@ -63,5 +63,9 @@ export const api = {
   executions: (id: string) => request<Execution[]>(`/api/benchmarks/${id}/executions`),
   summary: (id: string) => request<ModelSummary[]>(`/api/benchmarks/${id}/summary`),
 
-  listModels: () => request<string[]>('/gateway/api/models'),
+  listModels: () => request<string[]>('/api/models', undefined, GATEWAY_BASE),
 };
+
+export type Api = typeof httpApi;
+
+export const api: Api = DEMO_MODE ? demoApi : httpApi;

@@ -2,20 +2,23 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import ErrorMessage from '../components/ErrorMessage';
 import ExecutionsTable from '../components/ExecutionsTable';
+import ModelLanes from '../components/ModelLanes';
 import StatusBadge from '../components/StatusBadge';
 import SummaryCharts from '../components/SummaryCharts';
-import SummaryTable from '../components/SummaryTable';
+import { formatDate } from '../format';
 import {
   useBenchmark,
   useEvaluateBenchmark,
   useExecutions,
   useRunBenchmark,
   useSummary,
+  useTasks,
 } from '../hooks';
 
 export default function BenchmarkDetailPage() {
   const { id = '' } = useParams();
   const benchmark = useBenchmark(id);
+  const tasks = useTasks();
   const status = benchmark.data?.status;
 
   const [scoringRequested, setScoringRequested] = useState(false);
@@ -27,56 +30,97 @@ export default function BenchmarkDetailPage() {
   const evaluate = useEvaluateBenchmark(id);
 
   if (benchmark.isPending) {
-    return <p>Loading…</p>;
+    return <p className="loading">Loading benchmark…</p>;
   }
   if (benchmark.error || !benchmark.data) {
-    return <ErrorMessage error={benchmark.error ?? new Error('Benchmark not found')} />;
+    return (
+      <>
+        <Link to="/" className="back">
+          Back to benchmarks
+        </Link>
+        <ErrorMessage error={benchmark.error ?? new Error('Benchmark not found')} />
+      </>
+    );
   }
 
   const data = benchmark.data;
+  const expected = data.taskIds.length * data.models.length;
+  const received = executions.data?.length ?? 0;
 
   return (
-    <section>
-      <p>
-        <Link to="/">← Benchmarks</Link>
-      </p>
-      <h2>
-        {data.name} <StatusBadge status={data.status} />
-      </h2>
-      <p className="muted">
-        {data.taskIds.length} tasks · models: {data.models.join(', ')}
-      </p>
+    <article className="detail">
+      <Link to="/" className="back">
+        Back to benchmarks
+      </Link>
+
+      <header className="detail-head">
+        <div>
+          <h1>{data.name}</h1>
+          <p className="lede">
+            {data.taskIds.length} {data.taskIds.length === 1 ? 'task' : 'tasks'} on{' '}
+            {data.models.length} {data.models.length === 1 ? 'model' : 'models'}, created{' '}
+            {formatDate(data.createdAt)}
+          </p>
+        </div>
+        <StatusBadge status={data.status} />
+      </header>
 
       <div className="actions">
-        <button onClick={() => run.mutate()} disabled={data.status !== 'PENDING' || run.isPending}>
-          Run
-        </button>
-        <button
-          onClick={() => evaluate.mutate(undefined, { onSuccess: () => setScoringRequested(true) })}
-          disabled={data.status !== 'COMPLETED' || evaluate.isPending}
-        >
-          Evaluate
-        </button>
-        {evaluate.data && <span className="muted">{evaluate.data.queued} answers queued for scoring</span>}
+        {data.status === 'PENDING' && (
+          <button type="button" onClick={() => run.mutate()} disabled={run.isPending}>
+            {run.isPending ? 'Starting…' : 'Run benchmark'}
+          </button>
+        )}
+        {data.status === 'COMPLETED' && (
+          <button
+            type="button"
+            onClick={() => evaluate.mutate(undefined, { onSuccess: () => setScoringRequested(true) })}
+            disabled={evaluate.isPending}
+          >
+            {evaluate.isPending ? 'Queuing…' : 'Score answers'}
+          </button>
+        )}
+        {running && (
+          <p className="progress" role="status">
+            <span className="pulse" aria-hidden="true" />
+            {received} of {expected} answers in
+          </p>
+        )}
+        {evaluate.data && (
+          <p className="progress" role="status">
+            {evaluate.data.queued === 0
+              ? 'Every answer is already scored.'
+              : `${evaluate.data.queued} answers queued for scoring.`}
+          </p>
+        )}
       </div>
       <ErrorMessage error={run.error} />
       <ErrorMessage error={evaluate.error} />
-      {running && <p className="muted">Running… results appear as they arrive.</p>}
       {data.status === 'FAILED' && (
         <p className="error">
-          The benchmark failed (for example, the gateway or Kafka was unavailable). See the error
-          column below.
+          The run failed before every answer arrived. Check that gateway-service and Kafka are up,
+          then create a new benchmark with the same tasks.
         </p>
       )}
 
-      <h3>Comparison</h3>
-      <ErrorMessage error={summary.error} />
-      <SummaryTable rows={summary.data ?? []} />
-      <SummaryCharts rows={summary.data ?? []} />
+      <section className="block">
+        <h2>How the models compare</h2>
+        <ErrorMessage error={summary.error} />
+        <ModelLanes rows={summary.data ?? []} />
+      </section>
 
-      <h3>Answers</h3>
-      <ErrorMessage error={executions.error} />
-      <ExecutionsTable rows={executions.data ?? []} />
-    </section>
+      {(summary.data?.length ?? 0) > 0 && (
+        <section className="block">
+          <h2>Side by side</h2>
+          <SummaryCharts rows={summary.data ?? []} />
+        </section>
+      )}
+
+      <section className="block">
+        <h2>Answers</h2>
+        <ErrorMessage error={executions.error} />
+        <ExecutionsTable rows={executions.data ?? []} tasks={tasks.data?.content ?? []} />
+      </section>
+    </article>
   );
 }

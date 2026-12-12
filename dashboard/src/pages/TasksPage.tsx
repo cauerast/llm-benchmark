@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import ErrorMessage from '../components/ErrorMessage';
 import { useCreateTask, useDeleteTask, useTasks } from '../hooks';
-import { truncate } from '../format';
 import type { EvaluationType, TaskInput } from '../types';
 
-const EVALUATION_TYPES: EvaluationType[] = ['CONTAINS', 'EXACT', 'JUDGE'];
+const EVALUATIONS: { type: EvaluationType; label: string; help: string }[] = [
+  { type: 'CONTAINS', label: 'Contains', help: 'The answer must include the expected text.' },
+  { type: 'EXACT', label: 'Exact', help: 'The answer must equal the expected text.' },
+  { type: 'JUDGE', label: 'Judge', help: 'Another model scores the answer against your rubric.' },
+];
 
 const EMPTY_TASK: TaskInput = {
   category: '',
@@ -24,88 +27,113 @@ export default function TasksPage() {
     createTask.mutate(form, { onSuccess: () => setForm(EMPTY_TASK) });
   }
 
+  const judge = form.evaluationType === 'JUDGE';
+
   return (
-    <section>
-      <h2>Tasks</h2>
+    <>
+      <header className="page-head">
+        <h1>Tasks</h1>
+        <p className="lede">
+          A task is one prompt plus the way to grade it. Every benchmark runs the same tasks on every
+          model.
+        </p>
+      </header>
 
-      <form onSubmit={submit} className="card">
-        <h3>New task</h3>
-        <label>
-          Category
-          <input
-            value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Prompt (sent to the models)
-          <textarea
-            value={form.prompt}
-            onChange={(e) => setForm({ ...form, prompt: e.target.value })}
-            rows={3}
-            required
-          />
-        </label>
-        <label>
-          Criteria (reference answer or rubric)
-          <input
-            value={form.criteria}
-            onChange={(e) => setForm({ ...form, criteria: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Evaluation
-          <select
-            value={form.evaluationType}
-            onChange={(e) => setForm({ ...form, evaluationType: e.target.value as EvaluationType })}
-          >
-            {EVALUATION_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" disabled={createTask.isPending}>
-          {createTask.isPending ? 'Saving…' : 'Create task'}
-        </button>
-        <ErrorMessage error={createTask.error} />
-      </form>
-
-      <ErrorMessage error={tasks.error} />
-      <ErrorMessage error={deleteTask.error} />
-      {tasks.isPending ? (
-        <p>Loading…</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Prompt</th>
-              <th>Criteria</th>
-              <th>Evaluation</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {tasks.data?.content.map((task) => (
-              <tr key={task.id}>
-                <td>{task.category}</td>
-                <td title={task.prompt}>{truncate(task.prompt)}</td>
-                <td title={task.criteria}>{truncate(task.criteria, 40)}</td>
-                <td>{task.evaluationType}</td>
-                <td>
-                  <button className="link" onClick={() => deleteTask.mutate(task.id)}>
+      <div className="split">
+        <section aria-labelledby="tasks-title">
+          <h2 id="tasks-title" className="visually-hidden">
+            Your tasks
+          </h2>
+          <ErrorMessage error={tasks.error} />
+          <ErrorMessage error={deleteTask.error} />
+          {tasks.isPending ? (
+            <p className="loading">Loading tasks…</p>
+          ) : tasks.data?.content.length === 0 ? (
+            <p className="empty">No tasks yet. Write a prompt and the answer you expect to get started.</p>
+          ) : (
+            <ul className="rows">
+              {tasks.data?.content.map((task) => (
+                <li key={task.id} className="row task-row">
+                  <div className="row-main">
+                    <span className="row-title plain">{task.prompt}</span>
+                    <span className="row-sub">
+                      <span className="chip">{task.category}</span>
+                      {task.evaluationType === 'JUDGE' ? 'Rubric' : 'Expected'}: {task.criteria}
+                    </span>
+                  </div>
+                  <span className="method-label">
+                    {EVALUATIONS.find((e) => e.type === task.evaluationType)?.label}
+                  </span>
+                  <button
+                    type="button"
+                    className="quiet danger"
+                    onClick={() => deleteTask.mutate(task.id)}
+                    aria-label="Delete task"
+                  >
                     Delete
                   </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <form onSubmit={submit} className="panel">
+          <h2>New task</h2>
+          <label>
+            Category
+            <input
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              placeholder="geography"
+              required
+            />
+          </label>
+          <label>
+            Prompt
+            <textarea
+              value={form.prompt}
+              onChange={(e) => setForm({ ...form, prompt: e.target.value })}
+              rows={3}
+              placeholder="What is the capital of France? Answer in one short sentence."
+              required
+            />
+          </label>
+
+          <fieldset>
+            <legend>How to grade the answer</legend>
+            <div className="segmented">
+              {EVALUATIONS.map((option) => (
+                <label key={option.type} className={form.evaluationType === option.type ? 'on' : undefined}>
+                  <input
+                    type="radio"
+                    name="evaluation"
+                    value={option.type}
+                    checked={form.evaluationType === option.type}
+                    onChange={() => setForm({ ...form, evaluationType: option.type })}
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+            <p className="hint">{EVALUATIONS.find((e) => e.type === form.evaluationType)?.help}</p>
+          </fieldset>
+
+          <label>
+            {judge ? 'Rubric for the judge' : 'Expected answer'}
+            <input
+              value={form.criteria}
+              onChange={(e) => setForm({ ...form, criteria: e.target.value })}
+              placeholder={judge ? 'Mentions X and explains Y' : 'Paris'}
+              required
+            />
+          </label>
+          <button type="submit" disabled={createTask.isPending}>
+            {createTask.isPending ? 'Creating…' : 'Create task'}
+          </button>
+          <ErrorMessage error={createTask.error} />
+        </form>
+      </div>
+    </>
   );
 }
