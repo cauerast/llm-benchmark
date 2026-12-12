@@ -16,7 +16,7 @@ jobs:
       - name: Contract fixtures must match
         working-directory: .
         run: diff gateway-service/src/test/resources/contracts/execution-event.json api-service/src/test/resources/contracts/execution-event.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -32,7 +32,7 @@ jobs:
         working-directory: gateway-service
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
