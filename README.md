@@ -6,7 +6,7 @@ Compare language models on **your own tasks**: quality, latency and cost, side b
 Java back-end (Spring Boot 4, Java 21), React dashboard, event-driven with Kafka, observable with
 Prometheus and Grafana. Runs entirely on your machine for free (Ollama + Docker).
 
-### [▶ Try the live demo](https://LINK-DA-DEMO)
+### [▶ Try the live demo](https://llm-benchmark-cauerast.vercel.app)
 
 No install needed: the demo runs the whole flow in your browser with simulated models. Create a
 task, run a benchmark, watch the answers arrive and score them.
