@@ -1,10 +1,11 @@
-package messaging;
+package com.cauerast.gateway_service.messaging;
 
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,7 @@ class ExecutionEventContractTest {
     assertThat(event.outputTokens()).isEqualTo(3);
     assertThat(event.latencyMs()).isEqualTo(215);
     assertThat(event.error()).isNull();
+    assertThat(event.occurredAt()).isEqualTo(Instant.parse("2026-01-15T10:30:00Z"));
   }
 
   @Test

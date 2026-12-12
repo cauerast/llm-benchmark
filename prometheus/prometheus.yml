@@ -1,5 +1,8 @@
 global:
   scrape_interval: 5s
+  # Prometheus 3.0.x sends a malformed Accept header for PrometheusText1.0.0
+  # (duplicated "escaping" parameter) and Spring Boot answers 406. Skip that protocol.
+  scrape_protocols: [OpenMetricsText1.0.0, OpenMetricsText0.0.1, PrometheusText0.0.4]
 
 scrape_configs:
   - job_name: api-service

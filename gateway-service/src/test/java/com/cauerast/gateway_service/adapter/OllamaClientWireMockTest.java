@@ -28,7 +28,9 @@ class OllamaClientWireMockTest {
           .build();
 
   private OllamaClient client(Duration readTimeout) {
-    HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build();
+    HttpClient http = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(1)).build();
     JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
     factory.setReadTimeout(readTimeout);
 
@@ -41,11 +43,11 @@ class OllamaClientWireMockTest {
 
   @Test
   void shouldMapAValidResponse() {
-    ollama.stubFor(post(urlEqualTo("/api/generate")).willReturn(aResponse()
+    ollama.stubFor(post(urlEqualTo("/api/chat")).willReturn(aResponse()
             .withStatus(200)
             .withHeader("Content-Type", "application/json")
             .withBody("""
-                        {"model":"llama3.2:3b","response":"Paris.","done":true,
+                        {"model":"llama3.2:3b","message":{"role":"assistant","content":"Paris."},"done":true,
                          "prompt_eval_count":12,"eval_count":3}
                         """)));
 
@@ -54,13 +56,13 @@ class OllamaClientWireMockTest {
     assertThat(response.text()).isEqualTo("Paris.");
     assertThat(response.inputTokens()).isEqualTo(12);
     assertThat(response.outputTokens()).isEqualTo(3);
-    ollama.verify(postRequestedFor(urlEqualTo("/api/generate"))
+    ollama.verify(postRequestedFor(urlEqualTo("/api/chat"))
             .withRequestBody(equalToJson("{\"model\":\"llama3.2:3b\",\"stream\":false}", true, true)));
   }
 
   @Test
   void shouldFailWhenTheServerReturns500() {
-    ollama.stubFor(post(urlEqualTo("/api/generate")).willReturn(aResponse().withStatus(500)));
+    ollama.stubFor(post(urlEqualTo("/api/chat")).willReturn(aResponse().withStatus(500)));
 
     assertThatThrownBy(() -> client(Duration.ofSeconds(2)).call("x"))
             .isInstanceOf(ModelUnavailableException.class);
@@ -68,7 +70,7 @@ class OllamaClientWireMockTest {
 
   @Test
   void shouldFailWhenTheBodyIsNotJson() {
-    ollama.stubFor(post(urlEqualTo("/api/generate")).willReturn(aResponse()
+    ollama.stubFor(post(urlEqualTo("/api/chat")).willReturn(aResponse()
             .withStatus(200)
             .withHeader("Content-Type", "application/json")
             .withBody("this is not json")));
@@ -79,11 +81,11 @@ class OllamaClientWireMockTest {
 
   @Test
   void shouldFailWhenTheServerIsTooSlow() {
-    ollama.stubFor(post(urlEqualTo("/api/generate")).willReturn(aResponse()
+    ollama.stubFor(post(urlEqualTo("/api/chat")).willReturn(aResponse()
             .withStatus(200)
             .withFixedDelay(1500)
             .withHeader("Content-Type", "application/json")
-            .withBody("{\"response\":\"late\"}")));
+            .withBody("{\"message\":{\"role\":\"assistant\",\"content\":\"late\"}}")));
 
     assertThatThrownBy(() -> client(Duration.ofMillis(300)).call("x"))
             .isInstanceOf(ModelUnavailableException.class);

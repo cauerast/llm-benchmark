@@ -8,5 +8,6 @@
   "inputTokens": 12,
   "outputTokens": 3,
   "latencyMs": 215,
-  "error": null
+  "error": null,
+  "occurredAt": "2026-01-15T10:30:00Z"
 }
