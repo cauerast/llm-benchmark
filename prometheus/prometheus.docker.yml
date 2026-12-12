@@ -1,0 +1,18 @@
+# Used when the apps run in containers (docker compose --profile full).
+# Start with: PROMETHEUS_CONFIG=./prometheus/prometheus.docker.yml docker compose --profile full up -d
+global:
+  scrape_interval: 5s
+  # Prometheus 3.0.x sends a malformed Accept header for PrometheusText1.0.0
+  # (duplicated "escaping" parameter) and Spring Boot answers 406. Skip that protocol.
+  scrape_protocols: [OpenMetricsText1.0.0, OpenMetricsText0.0.1, PrometheusText0.0.4]
+
+scrape_configs:
+  - job_name: api-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-service:8080"]
+
+  - job_name: gateway-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["gateway-service:8081"]

@@ -30,7 +30,10 @@ public class ModelsConfig {
 
   @Bean
   RestClient ollamaRestClient(GatewayProperties props) {
-    JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(HttpClient.newHttpClient());
+    JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
+            HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1) // Ollama speaks HTTP/1.1 only
+                    .build());
     factory.setReadTimeout(props.ollama().timeout());
     return RestClient.builder()
             .baseUrl(props.ollama().baseUrl())

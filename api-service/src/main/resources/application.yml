@@ -5,8 +5,8 @@ spring:
   application:
     name: api-service
   datasource:
-    url: jdbc:postgresql://localhost:5432/benchmark
-    username: benchmark
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/${DB_NAME:benchmark}
+    username: ${DB_USER:benchmark}
     password: ${DB_PASSWORD:dev_password}
   jpa:
     open-in-view: false

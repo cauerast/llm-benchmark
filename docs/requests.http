@@ -1,0 +1,38 @@
+### List models (gateway)
+GET http://localhost:8081/api/models
+
+### Execute directly on the gateway (no benchmarkId/taskId = no Kafka event)
+POST http://localhost:8081/api/execute
+Content-Type: application/json
+
+{"prompt": "Say hello", "models": ["fake-fast", "fake-slow"]}
+
+### Create a task
+POST http://localhost:8080/api/tasks
+Content-Type: application/json
+
+{"category": "geography", "prompt": "What is the capital of France?", "criteria": "Paris", "evaluationType": "CONTAINS"}
+
+### List tasks
+GET http://localhost:8080/api/tasks
+
+### List benchmarks
+GET http://localhost:8080/api/benchmarks
+
+### Create a benchmark (replace the task id)
+POST http://localhost:8080/api/benchmarks
+Content-Type: application/json
+
+{"name": "manual-run", "taskIds": ["<task-id>"], "models": ["fake-fast", "fake-slow", "fake-unstable"]}
+
+### Run a benchmark (202 Accepted)
+POST http://localhost:8080/api/benchmarks/<benchmark-id>/run
+
+### Evaluate a COMPLETED benchmark
+POST http://localhost:8080/api/benchmarks/<benchmark-id>/evaluate
+
+### Executions of a benchmark
+GET http://localhost:8080/api/benchmarks/<benchmark-id>/executions
+
+### Per-model summary
+GET http://localhost:8080/api/benchmarks/<benchmark-id>/summary

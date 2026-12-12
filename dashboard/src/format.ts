@@ -16,3 +16,6 @@ export function truncate(text: string | null, max = 80): string {
   }
   return text.length <= max ? text : `${text.slice(0, max)}…`;
 }
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
+}
